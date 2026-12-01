@@ -112,6 +112,7 @@
                 <option value="created" @if(($filters['event'] ?? '') === 'created') selected @endif>{{ trans('lavero-admin-activity-log::activity.event_created') }}</option>
                 <option value="updated" @if(($filters['event'] ?? '') === 'updated') selected @endif>{{ trans('lavero-admin-activity-log::activity.event_updated') }}</option>
                 <option value="deleted" @if(($filters['event'] ?? '') === 'deleted') selected @endif>{{ trans('lavero-admin-activity-log::activity.event_deleted') }}</option>
+                <option value="restored" @if(($filters['event'] ?? '') === 'restored') selected @endif>{{ trans('lavero-admin-activity-log::activity.event_restored') }}</option>
             </select>
 
             <input type="text" name="subject_type" class="form-control form-control-sm" placeholder="{{ trans('lavero-admin-activity-log::activity.subject') }}" value="{{ $filters['subject_type'] ?? '' }}" style="width: 160px;">
@@ -159,6 +160,8 @@
                                 <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">{{ $act['event'] }}</span>
                             @elseif($act['event'] === 'deleted')
                                 <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">{{ $act['event'] }}</span>
+                            @elseif($act['event'] === 'restored')
+                                <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">{{ $act['event'] }}</span>
                             @else
                                 <span class="badge bg-secondary bg-opacity-10 text-secondary border">{{ $act['event'] }}</span>
                             @endif
@@ -238,10 +241,21 @@
     const detailUrl = '{{ route("activity-log-detail") }}';
     const cleanUrl = '{{ route("activity-log-clean") }}';
 
+    function renderDiffCell(td, val) {
+        if (val === null || val === undefined) {
+            const span = document.createElement('span');
+            span.className = 'text-muted';
+            span.textContent = 'null';
+            td.appendChild(span);
+        } else {
+            td.textContent = String(val);
+        }
+    }
+
     document.querySelectorAll('.btn-activity-detail').forEach(btn => {
         btn.addEventListener('click', function () {
             const id = this.dataset.id;
-            admin.ajax.get(detailUrl + '?id=' + id, {}, function (res) {
+            admin.ajax.get(detailUrl + '?id=' + encodeURIComponent(id), {}, function (res) {
                 if (res && res.data && res.data.status && res.data.data) {
                     const data = res.data.data;
                     document.getElementById('modal-activity-title').textContent = (data.subject_type || 'Model') + ' (#' + data.subject_id + ') — ' + data.event;
@@ -252,9 +266,21 @@
                     if (data.diff && data.diff.length > 0) {
                         data.diff.forEach(item => {
                             const tr = document.createElement('tr');
-                            tr.innerHTML = '<td class="fw-bold">' + item.field + '</td>' +
-                                           '<td class="diff-old">' + (item.old || '<span class="text-muted">null</span>') + '</td>' +
-                                           '<td class="diff-new">' + (item.new || '<span class="text-muted">null</span>') + '</td>';
+                            const tdField = document.createElement('td');
+                            tdField.className = 'fw-bold';
+                            tdField.textContent = item.field;
+
+                            const tdOld = document.createElement('td');
+                            tdOld.className = 'diff-old';
+                            renderDiffCell(tdOld, item.old);
+
+                            const tdNew = document.createElement('td');
+                            tdNew.className = 'diff-new';
+                            renderDiffCell(tdNew, item.new);
+
+                            tr.appendChild(tdField);
+                            tr.appendChild(tdOld);
+                            tr.appendChild(tdNew);
                             tbody.appendChild(tr);
                         });
                     } else {

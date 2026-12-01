@@ -27,9 +27,10 @@ return [
     'field'             => 'Field / Attribute',
     'old_value'         => 'Old Value',
     'new_value'         => 'New Value',
-    'raw_properties'    => 'Raw Properties JSON',
+    'raw_properties'    => 'Raw Changes & Properties JSON',
     'event_created'     => 'Created',
     'event_updated'     => 'Updated',
     'event_deleted'     => 'Deleted',
+    'event_restored'    => 'Restored',
     'no_diff'           => 'No field differences recorded',
 ];

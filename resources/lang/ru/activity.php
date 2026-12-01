@@ -27,9 +27,10 @@ return [
     'field'             => 'Поле / Атрибут',
     'old_value'         => 'Старое значение',
     'new_value'         => 'Новое значение',
-    'raw_properties'    => 'Исходный JSON свойств',
+    'raw_properties'    => 'Исходный JSON изменений и свойств',
     'event_created'     => 'Создано',
     'event_updated'     => 'Обновлено',
     'event_deleted'     => 'Удалено',
+    'event_restored'    => 'Восстановлено',
     'no_diff'           => 'Изменения полей не зафиксированы',
 ];

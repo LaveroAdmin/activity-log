@@ -3,40 +3,170 @@
 namespace LaveroAdmin\Admin\ActivityLog;
 
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class ActivityLogService
 {
+    protected const SENSITIVE_KEY_FRAGMENTS = [
+        'password',
+        'passwd',
+        'pwd',
+        'secret',
+        'token',
+        'api_key',
+        'apikey',
+        'authorization',
+        'cookie',
+        'cvv',
+        'cvc',
+        'credit_card',
+        'card_number',
+        'private_key',
+    ];
+
     /**
-     * Get table name.
-     *
-     * @return string
+     * Resolve the configured Activity model instance if available.
+     */
+    protected function resolveActivityModel(): ?object
+    {
+        $modelClass = config('activitylog.activity_model');
+
+        if (is_string($modelClass) && $modelClass !== '' && class_exists($modelClass)) {
+            try {
+                return new $modelClass();
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get database connection name (supports v5 activity_model and v4 config).
+     */
+    public function getConnection(): ?string
+    {
+        $model = $this->resolveActivityModel();
+        if ($model && method_exists($model, 'getConnectionName')) {
+            $connection = $model->getConnectionName();
+            if ($connection) {
+                return $connection;
+            }
+        }
+
+        return config('activitylog.database_connection') ?: null;
+    }
+
+    /**
+     * Get table name (supports v5 activity_model and v4 config).
      */
     public function getTable(): string
     {
+        $model = $this->resolveActivityModel();
+        if ($model && method_exists($model, 'getTable')) {
+            $table = $model->getTable();
+            if (is_string($table) && $table !== '') {
+                return $table;
+            }
+        }
+
         return config('activitylog.table_name', 'activity_log');
     }
 
     /**
+     * Get a fresh query builder for the activity log table.
+     */
+    protected function query(): Builder
+    {
+        return DB::connection($this->getConnection())->table($this->getTable());
+    }
+
+    /**
      * Check if table exists.
-     *
-     * @return bool
      */
     public function isInstalled(): bool
     {
         try {
-            return Schema::hasTable($this->getTable());
-        } catch (\Throwable $e) {
+            return Schema::connection($this->getConnection())->hasTable($this->getTable());
+        } catch (Throwable) {
             return false;
         }
     }
 
     /**
+     * Decode a JSON column safely into an array.
+     */
+    protected function decodeJson(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if (!is_string($value) || $value === '') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Redact sensitive keys recursively before displaying activity payloads.
+     */
+    protected function sanitizeData(array $data): array
+    {
+        $result = [];
+
+        foreach ($data as $key => $value) {
+            $lower = strtolower((string) $key);
+            $isSensitive = false;
+
+            foreach (self::SENSITIVE_KEY_FRAGMENTS as $fragment) {
+                if (str_contains($lower, $fragment)) {
+                    $isSensitive = true;
+                    break;
+                }
+            }
+
+            if ($isSensitive) {
+                $result[$key] = '[REDACTED]';
+                continue;
+            }
+
+            $result[$key] = is_array($value) ? $this->sanitizeData($value) : $value;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Format a field value for diff display.
+     */
+    protected function formatDiffValue(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+
+        if (is_array($value)) {
+            return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+        }
+
+        return (string) $value;
+    }
+
+    /**
      * Get summary statistics.
-     *
-     * @return array
      */
     public function getStats(): array
     {
@@ -51,25 +181,20 @@ class ActivityLogService
             ];
         }
 
-        $table = $this->getTable();
         $today = Carbon::today();
 
         return [
-            'total'     => DB::table($table)->count(),
-            'today'     => DB::table($table)->where('created_at', '>=', $today)->count(),
-            'created'   => DB::table($table)->where('event', 'created')->count(),
-            'updated'   => DB::table($table)->where('event', 'updated')->count(),
-            'deleted'   => DB::table($table)->where('event', 'deleted')->count(),
+            'total'     => $this->query()->count(),
+            'today'     => $this->query()->where('created_at', '>=', $today)->count(),
+            'created'   => $this->query()->where('event', 'created')->count(),
+            'updated'   => $this->query()->where('event', 'updated')->count(),
+            'deleted'   => $this->query()->where('event', 'deleted')->count(),
             'installed' => true,
         ];
     }
 
     /**
      * Get activities list.
-     *
-     * @param array $filters
-     * @param int $limit
-     * @return array
      */
     public function getActivities(array $filters = [], int $limit = 50): array
     {
@@ -77,7 +202,7 @@ class ActivityLogService
             return [];
         }
 
-        $query = DB::table($this->getTable())->orderByDesc('id');
+        $query = $this->query()->orderByDesc('id');
 
         if (!empty($filters['event'])) {
             $query->where('event', $filters['event']);
@@ -91,8 +216,16 @@ class ActivityLogService
 
         $list = [];
         foreach ($rows as $row) {
-            $properties = json_decode($row->properties, true) ?: [];
-            $hasDiff = !empty($properties['old']) || !empty($properties['attributes']);
+            $attributeChanges = property_exists($row, 'attribute_changes')
+                ? $this->decodeJson($row->attribute_changes)
+                : [];
+            $properties = property_exists($row, 'properties')
+                ? $this->decodeJson($row->properties)
+                : [];
+
+            $old = $attributeChanges['old'] ?? $properties['old'] ?? [];
+            $attributes = $attributeChanges['attributes'] ?? $properties['attributes'] ?? [];
+            $hasDiff = !empty($old) || !empty($attributes) || !empty($properties);
 
             $subjectShort = $row->subject_type ? class_basename($row->subject_type) : '-';
             $causerShort = $row->causer_type ? class_basename($row->causer_type) : '-';
@@ -110,7 +243,7 @@ class ActivityLogService
                 'event'         => $row->event ?: 'custom',
                 'has_diff'      => $hasDiff,
                 'created_at'    => $row->created_at,
-                'age'           => Carbon::parse($row->created_at)->diffForHumans(),
+                'age'           => $row->created_at ? Carbon::parse($row->created_at)->diffForHumans() : '-',
             ];
         }
 
@@ -119,24 +252,37 @@ class ActivityLogService
 
     /**
      * Get activity details with field-by-field diff.
-     *
-     * @param int|string $id
-     * @return array|null
      */
-    public function getActivityDetail($id): ?array
+    public function getActivityDetail(mixed $id): ?array
     {
-        if (!$this->isInstalled()) {
+        if (!$this->isInstalled() || empty($id)) {
             return null;
         }
 
-        $row = DB::table($this->getTable())->where('id', $id)->first();
+        $row = $this->query()->where('id', $id)->first();
         if (!$row) {
             return null;
         }
 
-        $properties = json_decode($row->properties, true) ?: [];
-        $old = $properties['old'] ?? [];
-        $attributes = $properties['attributes'] ?? [];
+        $attributeChanges = property_exists($row, 'attribute_changes')
+            ? $this->decodeJson($row->attribute_changes)
+            : [];
+        $properties = property_exists($row, 'properties')
+            ? $this->decodeJson($row->properties)
+            : [];
+
+        $sanitizedChanges = $this->sanitizeData($attributeChanges);
+        $sanitizedProperties = $this->sanitizeData($properties);
+
+        $old = $sanitizedChanges['old'] ?? $sanitizedProperties['old'] ?? [];
+        $attributes = $sanitizedChanges['attributes'] ?? $sanitizedProperties['attributes'] ?? [];
+
+        if (!is_array($old)) {
+            $old = [];
+        }
+        if (!is_array($attributes)) {
+            $attributes = [];
+        }
 
         // Build diff map
         $keys = array_unique(array_merge(array_keys($old), array_keys($attributes)));
@@ -151,10 +297,21 @@ class ActivityLogService
             }
 
             $diff[] = [
-                'field' => $key,
-                'old'   => is_array($oldVal) ? json_encode($oldVal, JSON_UNESCAPED_UNICODE) : (string)$oldVal,
-                'new'   => is_array($newVal) ? json_encode($newVal, JSON_UNESCAPED_UNICODE) : (string)$newVal,
+                'field' => (string) $key,
+                'old'   => $this->formatDiffValue($oldVal),
+                'new'   => $this->formatDiffValue($newVal),
             ];
+        }
+
+        if (!empty($sanitizedChanges) && !empty($sanitizedProperties)) {
+            $rawPayload = [
+                'attribute_changes' => $sanitizedChanges,
+                'properties'        => $sanitizedProperties,
+            ];
+        } elseif (!empty($sanitizedChanges)) {
+            $rawPayload = $sanitizedChanges;
+        } else {
+            $rawPayload = $sanitizedProperties;
         }
 
         return [
@@ -166,19 +323,21 @@ class ActivityLogService
             'event'        => $row->event,
             'created_at'   => $row->created_at,
             'diff'         => $diff,
-            'raw'          => json_encode($properties, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'raw'          => json_encode($rawPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ];
     }
 
     /**
      * Clean old activity log records.
-     *
-     * @param int $days
-     * @return string
      */
     public function cleanOld(int $days = 30): string
     {
-        Artisan::call('activitylog:clean', ['--days' => $days]);
+        $days = max(1, $days);
+
+        Artisan::call('activitylog:clean', [
+            '--days'  => $days,
+            '--force' => true,
+        ]);
 
         return trim(Artisan::output());
     }
