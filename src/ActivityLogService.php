@@ -121,6 +121,10 @@ class ActivityLogService
      */
     protected function sanitizeData(array $data): array
     {
+        if (class_exists(\LaveroAdmin\Admin\Support\SensitiveDataRedactor::class)) {
+            return \LaveroAdmin\Admin\Support\SensitiveDataRedactor::redactArray($data, self::SENSITIVE_KEY_FRAGMENTS);
+        }
+
         $result = [];
 
         foreach ($data as $key => $value) {
