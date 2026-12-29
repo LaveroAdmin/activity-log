@@ -86,7 +86,7 @@
             <h5 class="card-title mb-0">
                 <i class="icon-history me-1 text-primary"></i> {{ trans('lavero-admin-activity-log::activity.title') }}
             </h5>
-            <span class="badge bg-light text-dark border">{{ count($activities) }}</span>
+            <span class="la-badge la-badge--neutral la-tabular">{{ count($activities) }}</span>
         </div>
 
         <form method="get" action="{{ route('activity-log-index') }}" class="d-flex align-items-center gap-2 flex-wrap">
@@ -158,7 +158,7 @@
                         </td>
                         <td>
                             @if($act['causer_id'])
-                                <div><span class="badge bg-light text-dark border">{{ $act['causer_short'] }} #{{ $act['causer_id'] }}</span></div>
+                                <div><span class="la-badge la-badge--neutral">{{ $act['causer_short'] }} #{{ $act['causer_id'] }}</span></div>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
@@ -207,7 +207,7 @@
                     </table>
                 </div>
 
-                <div class="p-3 bg-light border-top">
+                <div class="p-3 border-top" style="background: var(--la-surface-subtle);">
                     <h6 class="fw-bold mb-2">{{ trans('lavero-admin-activity-log::activity.raw_properties') }}</h6>
                     <pre class="mb-0 bg-dark text-light p-3 rounded" style="font-size: 12px; max-height: 250px; overflow-y: auto;" id="modal-diff-raw"></pre>
                 </div>
