@@ -1,38 +1,29 @@
 <style>
     .activity-stat-card {
-        border-radius: 8px;
+        border-radius: var(--la-radius-lg, 10px);
         transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
     }
     .activity-stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-    .activity-stat-icon {
-        width: 48px;
-        height: 48px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 8px;
-        font-size: 22px;
+        transform: translateY(-1px);
+        box-shadow: var(--la-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08));
     }
     .diff-table td {
         vertical-align: top;
-        font-family: Consolas, "Courier New", monospace;
+        font-family: var(--la-font-mono, Consolas, "Courier New", monospace);
         font-size: 13px;
     }
     .diff-old {
-        background-color: #ffeef0;
-        color: #b31d28;
+        background-color: var(--la-diff-del-bg, #fef2f2);
+        color: var(--la-diff-del-text, #991b1b);
     }
     .diff-new {
-        background-color: #e6ffed;
-        color: #22863a;
+        background-color: var(--la-diff-add-bg, #ecfdf5);
+        color: var(--la-diff-add-text, #065f46);
     }
 </style>
 
 @if(!$stats['installed'])
-<div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+<div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
     <i class="icon-exclamation-triangle me-2 fs-5"></i>
     <div>
         {{ trans('lavero-admin-activity-log::activity.not_installed') }}
@@ -41,56 +32,48 @@
 @endif
 
 <!-- Stats Row -->
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
     <div class="col-sm-6 col-xl-3">
-        <div class="card activity-stat-card h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="activity-stat-icon bg-primary bg-opacity-10 text-primary me-3">
-                    <i class="icon-history"></i>
-                </div>
-                <div>
-                    <h6 class="card-subtitle text-muted mb-1">{{ trans('lavero-admin-activity-log::activity.total_activities') }}</h6>
-                    <h3 class="card-title mb-0 fw-bold">{{ $stats['total'] }}</h3>
-                </div>
+        <div class="la-kpi la-kpi--row activity-stat-card">
+            <span class="la-kpi-icon la-kpi-icon--primary">
+                <i class="icon-history"></i>
+            </span>
+            <div>
+                <div class="la-kpi__label">{{ trans('lavero-admin-activity-log::activity.total_activities') }}</div>
+                <div class="la-kpi__value">{{ $stats['total'] }}</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card activity-stat-card h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="activity-stat-icon bg-info bg-opacity-10 text-info me-3">
-                    <i class="icon-calendar-check"></i>
-                </div>
-                <div>
-                    <h6 class="card-subtitle text-muted mb-1">{{ trans('lavero-admin-activity-log::activity.today_activities') }}</h6>
-                    <h3 class="card-title mb-0 fw-bold">{{ $stats['today'] }}</h3>
-                </div>
+        <div class="la-kpi la-kpi--row activity-stat-card">
+            <span class="la-kpi-icon la-kpi-icon--info">
+                <i class="icon-calendar-check"></i>
+            </span>
+            <div>
+                <div class="la-kpi__label">{{ trans('lavero-admin-activity-log::activity.today_activities') }}</div>
+                <div class="la-kpi__value">{{ $stats['today'] }}</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card activity-stat-card h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="activity-stat-icon bg-warning bg-opacity-10 text-warning me-3">
-                    <i class="icon-pencil-alt"></i>
-                </div>
-                <div>
-                    <h6 class="card-subtitle text-muted mb-1">{{ trans('lavero-admin-activity-log::activity.updated_events') }}</h6>
-                    <h3 class="card-title mb-0 fw-bold">{{ $stats['updated'] }}</h3>
-                </div>
+        <div class="la-kpi la-kpi--row activity-stat-card">
+            <span class="la-kpi-icon la-kpi-icon--warning">
+                <i class="icon-pencil-alt"></i>
+            </span>
+            <div>
+                <div class="la-kpi__label">{{ trans('lavero-admin-activity-log::activity.updated_events') }}</div>
+                <div class="la-kpi__value">{{ $stats['updated'] }}</div>
             </div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card activity-stat-card h-100">
-            <div class="card-body d-flex align-items-center">
-                <div class="activity-stat-icon bg-danger bg-opacity-10 text-danger me-3">
-                    <i class="icon-trash"></i>
-                </div>
-                <div>
-                    <h6 class="card-subtitle text-muted mb-1">{{ trans('lavero-admin-activity-log::activity.deleted_events') }}</h6>
-                    <h3 class="card-title mb-0 fw-bold">{{ $stats['deleted'] }}</h3>
-                </div>
+        <div class="la-kpi la-kpi--row activity-stat-card">
+            <span class="la-kpi-icon la-kpi-icon--danger">
+                <i class="icon-trash"></i>
+            </span>
+            <div>
+                <div class="la-kpi__label">{{ trans('lavero-admin-activity-log::activity.deleted_events') }}</div>
+                <div class="la-kpi__value">{{ $stats['deleted'] }}</div>
             </div>
         </div>
     </div>
