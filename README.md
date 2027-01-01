@@ -55,6 +55,16 @@ Use `Spatie\Activitylog\Traits\LogsActivity` and `Spatie\Activitylog\LogOptions`
 - **Filter & Search**: Filter activity records by event type and subject model class.
 - **Automated Cleanup**: Purge outdated logs older than 30 days via `activitylog:clean --force`.
 
+## Publishing
+
+Publish extension resources safely for customization:
+
+```bash
+php artisan admin:publish activity-log
+php artisan vendor:publish --tag=lavero-admin-activity-log-views
+php artisan vendor:publish --tag=lavero-admin-activity-log-lang
+```
+
 ## License
 
 The MIT License (MIT).
